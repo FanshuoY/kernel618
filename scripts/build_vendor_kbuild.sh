@@ -64,19 +64,26 @@ for pass in 1 2 3 4 5; do
 			continue
 		}
 		log=$LOG/$(echo "$dir" | tr '/' '_').log
+		# The 5.15 Kbuild files gate objects with obj-$(CONFIG_FOO); those symbols do
+		# not exist in the 6.18 GKI .config, so force every CONFIG_* the directory
+		# mentions to =m. This is what makes an out-of-tree 5.15 vendor dir build at all.
+		cfg_args=""
+		for c in $( (grep -rhoE 'CONFIG_[A-Za-z0-9_]+' "$C/$dir/Makefile" "$C/$dir/Kbuild" 2>/dev/null || true) | sort -u ); do
+			cfg_args="$cfg_args $c=m"
+		done
 		set +e
+		# shellcheck disable=SC2086
 		make -C "$C" O="$O" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
 			M="$dir" KBUILD_EXTRA_SYMBOLS="$OUT/Module.symvers" \
-			KCFLAGS="-D__ANDROID_COMMON_KERNEL__" \
+			KCFLAGS="-D__ANDROID_COMMON_KERNEL__" $cfg_args \
 			-k -j"$J" modules > "$log" 2>&1
 		rc=$?
 		set -e
 		if [ $rc -eq 0 ]; then
-			find "$C/$dir" -maxdepth 1 -name '*.ko' -exec cp -f {} "$OUT/" \;
-			if [ -f "$C/$dir/Module.symvers" ]; then
-				cat "$C/$dir/Module.symvers" >> "$OUT/Module.symvers"
-				sort -u -o "$OUT/Module.symvers" "$OUT/Module.symvers"
-			fi
+			# a directory may descend into subdirs; collect every .ko, not just top level
+			find "$C/$dir" -name '*.ko' -exec cp -f {} "$OUT/" \;
+			find "$C/$dir" -name Module.symvers -exec cat {} + >> "$OUT/Module.symvers" 2>/dev/null || true
+			sort -u -o "$OUT/Module.symvers" "$OUT/Module.symvers"
 			DONE[$dir]=1
 			built=$((built + 1))
 			progress=$((progress + 1))
