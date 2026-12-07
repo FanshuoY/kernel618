@@ -37,8 +37,14 @@ mapfile -t DIRS < <(python3 - "$CSV" "$STAGE" <<'PY'
 import csv, sys
 stage = sys.argv[2]
 seen = set()
+skipped = 0
 for r in csv.DictReader(open(sys.argv[1])):
     if r["status"] != "mapped" or not r["source_dir"]:
+        continue
+    # this stage builds M= directories out of the PJA110 vendor module tree;
+    # SoC/5.15-kernel modules need their own build trees and are reported separately
+    if r.get("tree", "") not in ("mods", ""):
+        skipped += 1
         continue
     if stage == "first" and r["first_stage"].lower() != "true":
         continue
@@ -48,6 +54,7 @@ for r in csv.DictReader(open(sys.argv[1])):
     if d not in seen:
         seen.add(d)
         print(d)
+print(f"# skipped_non_mods={skipped}", file=sys.stderr)
 PY
 )
 echo "build_vendor_kbuild: stage=$STAGE, ${#DIRS[@]} source dirs"

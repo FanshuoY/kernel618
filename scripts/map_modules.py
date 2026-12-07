@@ -6,9 +6,13 @@ The OnePlus SM8550 16.0.0 tree is Kbuild/Android.mk based (not Bazel):
   - Android.mk: LOCAL_MODULE := foo, LOCAL_SRC_FILES := foo.c
 
 Usage:
-  map_modules.py <mods8550-root> <modules_inventory.csv> <out.csv> [unmapped.txt]
+  map_modules.py <inventory.csv> <out.csv> <root>... [--unmapped FILE]
+  map_modules.py <root> <inventory.csv> <out.csv> [unmapped]   # old form
 
-Output columns: module, first_stage, second_stage, source_dir, build_file, rule, sources, status
+Roots are searched in order; earlier roots win. For PJA110:
+  src/soc (SM8850 6.18 + soc-sm8550.patch), src/msm8550 (PJA110 5.15), src/mods8550 (vendor modules)
+
+Output columns: module, first_stage, second_stage, tree, source_dir, build_file, rule, sources, status
 """
 import csv
 import os
@@ -101,25 +105,50 @@ def norm(name):
 
 
 def main():
-    if len(sys.argv) < 4:
+    args = sys.argv[1:]
+    if not args:
         print(__doc__)
         return 2
-    root = Path(sys.argv[1]).resolve()
-    inv = Path(sys.argv[2])
-    out = Path(sys.argv[3])
-    unmapped_path = Path(sys.argv[4]) if len(sys.argv) > 4 else out.with_suffix(".unmapped.txt")
+    # New form: map_modules.py <inventory.csv> <out.csv> <root>... [--unmapped FILE]
+    # Old form (kept for local scripts): map_modules.py <root> <inventory.csv> <out.csv> [unmapped]
+    if args[0].lower().endswith(".csv"):
+        inv, out = Path(args[0]), Path(args[1])
+        roots, unmapped_path = [], None
+        i = 2
+        while i < len(args):
+            if args[i] == "--unmapped" and i + 1 < len(args):
+                unmapped_path = Path(args[i + 1])
+                i += 2
+            else:
+                roots.append(Path(args[i]))
+                i += 1
+        if not roots:
+            print("map_modules: no source roots", file=sys.stderr)
+            return 2
+    else:
+        roots = [Path(args[0])]
+        inv, out = Path(args[1]), Path(args[2])
+        unmapped_path = Path(args[3]) if len(args) > 3 else None
+    if unmapped_path is None:
+        unmapped_path = out.with_suffix(".unmapped.txt")
 
+    roots = [r.resolve() for r in roots]
     index = {}
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in (".git", "out", "gen")]
-        d = Path(dirpath)
-        if not any((d / n).is_file() for n in BUILD_NAMES):
-            continue
-        for mod, meta in parse_dir(d).items():
-            key = norm(mod)
-            # prefer the shortest path when the same module name appears twice
-            if key not in index or len(str(d)) < len(str(index[key]["dir"])):
-                index[key] = {"dir": d, "name": mod, **meta}
+    for root in roots:
+        label = root.name
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in (".git", "out", "gen")]
+            d = Path(dirpath)
+            if not any((d / n).is_file() for n in BUILD_NAMES):
+                continue
+            for mod, meta in parse_dir(d).items():
+                key = norm(mod)
+                cand = {"dir": d, "root": root, "tree": label, "name": mod, **meta}
+                old = index.get(key)
+                # earlier roots win (6.18 SoC before 5.15 kernel before vendor modules);
+                # within one root, prefer the shortest path when a name appears twice
+                if old is None or (old["tree"] == label and len(str(d)) < len(str(old["dir"]))):
+                    index[key] = cand
 
     rows, unmapped = [], []
     with inv.open(newline="") as f:
@@ -141,7 +170,8 @@ def main():
                 "module": module,
                 "first_stage": row.get("FirstStage", ""),
                 "second_stage": row.get("SecondStage", ""),
-                "source_dir": str(hit["dir"].relative_to(root)) if hit else "",
+                "tree": hit["tree"] if hit else "",
+                "source_dir": str(hit["dir"].relative_to(hit["root"])) if hit else "",
                 "build_file": hit["build"] if hit else "",
                 "rule": hit["rule"] if hit else "",
                 "sources": " ".join(hit["sources"]) if hit else "",
@@ -154,13 +184,19 @@ def main():
         w.writeheader()
         w.writerows(rows)
 
+    unmapped_path.parent.mkdir(parents=True, exist_ok=True)
     unmapped_path.write_text("\n".join(unmapped) + ("\n" if unmapped else ""))
 
     total = len(rows)
     first = sum(1 for r in rows if r["first_stage"].lower() == "true")
     second = sum(1 for r in rows if r["second_stage"].lower() == "true")
     mapped = total - len(unmapped)
+    by_tree = {}
+    for r in rows:
+        if r["status"] == "mapped":
+            by_tree[r["tree"]] = by_tree.get(r["tree"], 0) + 1
     print(f"map_modules: {mapped}/{total} mapped (first {first}, second {second}); {len(unmapped)} unmapped")
+    print("mapped by tree:", " ".join(f"{k}={v}" for k, v in sorted(by_tree.items())))
     if unmapped:
         print("unmapped:", " ".join(unmapped[:40]), "..." if len(unmapped) > 40 else "")
     return 0

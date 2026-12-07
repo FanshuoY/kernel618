@@ -102,9 +102,10 @@ jobs:
       - name: Map 530 modules to source dirs
         if: ${{ (inputs.stage || 'gki') != 'gki' }}
         run: |
-          python3 scripts/map_modules.py src/mods8550 \
+          python3 scripts/map_modules.py \
             analysis/pja110/modules_inventory.csv \
-            analysis/pja110/module_source_map.csv
+            analysis/pja110/module_source_map.csv \
+            src/soc src/msm8550 src/mods8550
 
       - name: Build first-stage vendor modules (145)
         if: ${{ (inputs.stage || 'gki') == 'vendor-first' || (inputs.stage || 'gki') == 'vendor-all' }}
