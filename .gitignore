@@ -1,0 +1,25 @@
+# 本机工具与源码，不进仓库
+/Wintools/
+/MIO-KITCHEN-4.2.1-win镜像打包解包/
+/我向你交接文件的文件夹/
+/work/
+/out/
+/toolchain/
+/src/
+
+# 设备原始转储：体积大且含设备标识
+/analysis/pja110/backup/
+/analysis/pja110/unpack/
+/analysis/pja110/dt/
+/analysis/pja110/raw/
+/analysis/pja110/*.tar
+/analysis/pja110/*.img
+/analysis/pja110/module_source_map.csv
+
+# 构建产物
+*.o
+*.ko
+*.cmd
+*.a
+*.so
+*.log

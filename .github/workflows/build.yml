@@ -1,0 +1,91 @@
+name: pja110-6.18
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "gki | vendor-first | vendor-all"
+        required: true
+        default: gki
+        type: choice
+        options: [gki, vendor-first, vendor-all]
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "analysis/**"
+      - "device/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pja110-${{ github.ref }}-${{ inputs.stage || 'gki' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      JOBS: 4
+      USE_CCACHE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev dwarves cpio kmod \
+            python3 python3-pip ccache lz4 zstd xz-utils curl git
+
+      - name: Cache clang
+        uses: actions/cache@v4
+        with:
+          path: toolchain/clang-r584948c
+          key: clang-r584948c-4a7d0a5e443c
+
+      - name: Fetch pinned sources
+        run: bash scripts/get_clang.sh && bash scripts/fetch.sh
+
+      - name: Build GKI 6.18
+        run: bash scripts/build_gki.sh
+
+      - name: Map 530 modules to source dirs
+        if: ${{ (inputs.stage || 'gki') != 'gki' }}
+        run: |
+          python3 scripts/map_modules.py src/mods8550 \
+            analysis/pja110/modules_inventory.csv \
+            analysis/pja110/module_source_map.csv
+
+      - name: Build first-stage vendor modules (145)
+        if: ${{ (inputs.stage || 'gki') == 'vendor-first' || (inputs.stage || 'gki') == 'vendor-all' }}
+        run: bash scripts/build_vendor_kbuild.sh first
+
+      - name: Build second-stage vendor modules (385)
+        if: ${{ (inputs.stage || 'gki') == 'vendor-all' }}
+        run: bash scripts/build_vendor_kbuild.sh second
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pja110-${{ inputs.stage || 'gki' }}-${{ github.run_number }}
+          if-no-files-found: warn
+          path: |
+            out/gki/arch/arm64/boot/Image
+            out/gki/.config
+            out/gki/Module.symvers
+            out/gki-build.log
+            out/gki-config.log
+            out/vendor-*/built.txt
+            out/vendor-*/failed.txt
+            out/vendor-*/Module.symvers
+            out/vendor-*/logs/**
+            analysis/pja110/module_source_map.csv

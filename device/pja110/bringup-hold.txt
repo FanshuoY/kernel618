@@ -1,0 +1,21 @@
+# PJA110 bring-up 镜像暂扣的模块（只影响 boot / boot-full 的初始版本）
+# 这些模块会在启动未完成、挂起或按键组合时触发重启/panic/看门狗，
+# 或者接管 Power+VolUp 等保留 RAM 日志的按键；bring-up 阶段先不加载，
+# 等功能验证通过后再逐项放回全量镜像。
+# 名称来自 PJA110 原厂 530 模块清单，不带 .ko 后缀。
+oplus_phoenix
+phoenix_reboot_speed
+oplus_pmicwd
+oplus_theia
+oplus_stability_helper
+shutdown_detect
+shutdown_speed
+hung_task_enh
+hung_task_enhance
+init_watchdog
+combkey_monitor
+keyevent_handler
+kp_freeze_detect
+qcom_enhance_watchdog
+oplus_kmsg_wb
+oplus_freeze_debug
