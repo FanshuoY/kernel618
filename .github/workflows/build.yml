@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "gki | vendor-first | vendor-all"
+        description: "gki | map | vendor-first | vendor-all"
         required: true
         default: gki
         type: choice
-        options: [gki, vendor-first, vendor-all]
+        options: [gki, map, vendor-first, vendor-all]
   push:
     branches: [main]
     paths-ignore:
@@ -96,6 +96,7 @@ jobs:
           restore-keys: ccache-
 
       - name: Build GKI 6.18
+        if: ${{ (inputs.stage || 'gki') != 'map' }}
         run: bash scripts/build_gki.sh
 
       - name: Map 530 modules to source dirs
@@ -114,7 +115,7 @@ jobs:
         run: bash scripts/build_vendor_kbuild.sh second
 
       - name: Save ccache
-        if: always()
+        if: always() && (inputs.stage || 'gki') != 'map'
         uses: actions/cache/save@v4
         with:
           path: .ccache

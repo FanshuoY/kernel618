@@ -91,7 +91,7 @@ def parse_dir(d):
                 continue
             m = LOCAL_SRC_RE.match(line)
             if m and current_local:
-                local_sources = [s for s in TOKEN_SPLIT.split(m.group(2)) if s]
+                local_sources = [s for s in TOKEN_SPLIT.split(m.group(1)) if s]
                 found[current_local]["sources"] = list(local_sources)
     return found
 
