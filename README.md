@@ -35,9 +35,15 @@
 scripts/            fetch / build_gki / build_vendor_kbuild / map_modules / env
 tools/              config_gki.sh
 device/pja110/      BASELINE.md、stock 模块清单、bringup-hold、no-source
-analysis/pja110/    设备原始数据、备份、解包、modules_inventory.csv
-.github/workflows/  CI
+docs/               工作区说明、API 规则、适配日志
+patches/            soc-sm8550.patch（来源、目标 tree、SHA256 见 patches/README.md）
+analysis/pja110/    设备原始数据、备份、解包、DT、modules_inventory.csv（不进 Git）
+work/               上游源码克隆、路径清单、残缺下载（不进 Git）
+out/                本机构建/测试输出（不进 Git）
+.github/workflows/  CI：gki / map / vendor-first / vendor-all
 ```
+
+完整说明见 `docs/workspace-layout.md`。
 
 ## 运行
 
@@ -46,17 +52,27 @@ CI（GitHub Actions）：
 1. 把本目录推到仓库 `main`；
 2. Actions → `pja110-6.18` → Run workflow；
 3. `stage=gki` 先验证 ACK 6.18 能编出 `Image`；
-4. `stage=vendor-first` 编 first stage 145 个模块；
-5. `stage=vendor-all` 编 530 个。
+4. `stage=map` 只跑 530 模块 → 源码目录映射，不编内核；
+5. `stage=vendor-first` 编 first stage 145 个模块；
+6. `stage=vendor-all` 编 530 个。
 
 本地不编译；产物只上传 artifact，由你手动下载。
 
 ## 当前状态
 
 - 阶段 0 基线：已完成 90%（六分区备份、解包、530 清单、config/cmdline/DT）
-- 已完成：公开仓库 `FanshuoY/kernel618`、CI workflow、SoC patch 校验
-- 未完成：ramoops 实际地址、dtbo 解析、530 模块源码映射、首轮 GKI 构建
-- 下一步：CI 跑 `stage=gki` → `map_modules.py` 出 530 行映射 → first stage 145 逐个修编译
+- GKI 6.18：已编译成功，`6.18.32-pja110.GKI618`，132 个模块，0 警告
+- 模块映射：`328/530`（first `97/145`，second `231/385`），多源树索引已接入
+- 未完成：ramoops 实际地址、dtbo 解析、`msm`/`soc` 构建器、首轮 vendor 编译
+- 下一步：`stage=vendor-first` 编 first stage，再补 `build_bootimg` 与 `fastboot boot`
+
+## 文档
+
+- `docs/workspace-layout.md`：目录与隐私约定
+- `docs/api-rules.md`：5.15 → 6.18 API 规则
+- `docs/adaptation-log.md`：构建/启动失败记录
+- `device/pja110/BASELINE.md`：设备基线
+- `PJA110_6.18_移植流程方案.md`：当前方案 v3.0
 
 ## 仓库与 CI
 

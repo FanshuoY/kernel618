@@ -263,7 +263,7 @@ cmdline 同时设置 `msm_drm.dsi_display0`、`oplus_sensor.dsi_display0`、`opl
 | 内核版本 | `analysis/pja110/raw/version.txt` |
 | 配置 | `analysis/pja110/raw/config.txt`（同时复制到 `device/pja110/stock/config.txt`） |
 | 分区表 / by-name | `analysis/pja110/raw/partitions.txt`、`by-name.txt` |
-| 设备树 | `analysis/pja110/dt/`、`pja110_dt.tar` |
+| 设备树 | `analysis/pja110/dt/`、`analysis/pja110/dt/pja110_dt.tar` |
 | 分区备份 | `analysis/pja110/backup/*.img` |
 | boot 解包 | `analysis/pja110/unpack/boot/` |
 | init_boot 解包 | `analysis/pja110/unpack/init_boot/` |
