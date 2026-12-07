@@ -33,6 +33,33 @@ mkdir -p "$C/vendor"
 ln -sfn "$M/vendor/oplus" "$C/vendor/oplus"
 ln -sfn "$M/vendor/qcom" "$C/vendor/qcom"
 
+# The 5.15 vendor sources include headers as <soc/oplus/...>, <linux/qcom_scm.h>,
+# <linux/ipc_logging.h>, etc. Those live in the 5.15 kernel tree's include/ and in
+# vendor/oplus/kernel/*/include, not in ACK 6.18. Build a small include overlay
+# instead of patching every include line.
+INC=$OUT/include
+mkdir -p "$INC"
+oplus_overlay "$INC" "$M/vendor/oplus" || true
+for pair in \
+	"soc/oplus/boot:kernel/boot/include" \
+	"soc/oplus/system:kernel/boot/include" \
+	"soc/oplus/dfr:kernel/dfr/include"; do
+	src=$M/vendor/oplus/${pair#*:}
+	[ -d "$src" ] || continue
+	dst=$INC/${pair%%:*}
+	mkdir -p "$(dirname "$dst")"
+	rm -rf "$dst"
+	ln -sfn "$src" "$dst"
+done
+mkdir -p "$INC/asm"
+printf '#include <linux/unaligned.h>\n' > "$INC/asm/unaligned.h"
+
+INC_FLAGS="-I$INC"
+if [ -d "$M5/include" ]; then
+	INC_FLAGS="$INC_FLAGS -I$M5/include -I$M5/arch/arm64/include"
+fi
+KCFLAGS_BASE="-D__ANDROID_COMMON_KERNEL__ -Wno-error $INC_FLAGS"
+
 # unique source dirs for this stage, in CSV order; tree|dir
 mapfile -t DIRS < <(python3 - "$CSV" "$STAGE" <<'PY'
 import csv, sys
@@ -96,7 +123,7 @@ for pass in 1 2 3 4 5; do
 		# shellcheck disable=SC2086
 		make -C "$C" O="$O" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
 			M="$MARG" KBUILD_EXTRA_SYMBOLS="$OUT/Module.symvers" \
-			KCFLAGS="-D__ANDROID_COMMON_KERNEL__" $cfg_args \
+			KCFLAGS="$KCFLAGS_BASE" $cfg_args \
 			-k -j"$J" modules > "$log" 2>&1
 		rc=$?
 		set -e

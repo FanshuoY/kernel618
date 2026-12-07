@@ -137,6 +137,7 @@ jobs:
             out/gki-config.log
             out/vendor-*/built.txt
             out/vendor-*/failed.txt
+            out/vendor-*/*.ko
             out/vendor-*/Module.symvers
             out/vendor-*/logs/**
             analysis/pja110/module_source_map.csv
