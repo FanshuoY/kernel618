@@ -25,6 +25,7 @@ OUT=$ROOT/out/vendor-$STAGE
 LOG=$OUT/logs
 rm -rf "$OUT"; mkdir -p "$OUT" "$LOG"
 : > "$OUT/Module.symvers"
+: > "$OUT/failed.txt"
 
 # the vendor trees must look like they are inside the kernel tree: their Kbuild
 # files use $(srctree)/vendor/... includes
@@ -41,7 +42,10 @@ skipped = 0
 for r in csv.DictReader(open(sys.argv[1])):
     if r["status"] != "mapped" or not r["source_dir"]:
         continue
-    tree = r.get("tree", "") or "mods"
+    tree_raw = r.get("tree", "") or "mods"
+    # map_modules.py emits mods8550 / msm8550 / soc; older CSVs emit mods
+    tree = {"mods": "mods", "mods8550": "mods",
+            "msm": "msm", "msm8550": "msm"}.get(tree_raw, tree_raw)
     # soc (SM8850 Bazel tree) needs its own generator; this stage builds
     # mods (PJA110 vendor modules) and msm (PJA110 5.15 kernel modules)
     if tree not in ("mods", "msm"):
