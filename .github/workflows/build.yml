@@ -15,6 +15,8 @@ on:
       - "**.md"
       - "analysis/**"
       - "device/**"
+      - "docs/**"
+      - "NOTICE.md"
 
 permissions:
   contents: read
@@ -30,29 +32,68 @@ jobs:
     env:
       JOBS: 4
       USE_CCACHE: 1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 8G
+      CCACHE_COMPRESS: "true"
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
+          sudo docker image prune -af > /dev/null 2>&1 || true
           df -h /
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential bc bison flex libssl-dev libelf-dev dwarves cpio kmod \
-            python3 python3-pip ccache lz4 zstd xz-utils curl git
-
-      - name: Cache clang
+      - name: Restore host tools (pahole, bindgen)
         uses: actions/cache@v4
         with:
-          path: toolchain/clang-r584948c
-          key: clang-r584948c-4a7d0a5e443c
+          path: ~/host-tools
+          key: host-tools-pahole1.30-bindgen0.72.1-noble
+
+      - name: Host packages (LLVM 22, Rust, pahole, bindgen)
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm-22.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential bc bison flex libssl-dev libelf-dev libdw-dev zlib1g-dev cmake \
+            cpio lz4 zstd ccache kmod python3 python3-pip \
+            clang-22 lld-22 llvm-22 libclang-22-dev curl git
+          /usr/lib/llvm-22/bin/clang --version | head -1
+
+          # pahole 1.30: Ubuntu 24.04's 1.25 writes BTF that 6.18's resolve_btfids rejects
+          T=$HOME/host-tools
+          if [ ! -x "$T/bin/pahole" ]; then
+            git clone -q --depth 1 --branch v1.30 --recurse-submodules --shallow-submodules \
+              https://github.com/acmel/dwarves /tmp/dwarves
+            cmake -S /tmp/dwarves -B /tmp/dwarves/build -DCMAKE_BUILD_TYPE=Release -D__LIB=lib \
+              -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX="$T" > /dev/null
+            make -C /tmp/dwarves/build -j"$(nproc)" > /dev/null
+            make -C /tmp/dwarves/build install > /dev/null
+          fi
+          echo "$T/bin" >> "$GITHUB_PATH"
+          export PATH=$T/bin:$PATH
+          pahole --version
+
+          # Rust 1.91.1 + rust-src as build.config.constants pins; bindgen 0.72.1 on LLVM 22's libclang
+          rustup toolchain install 1.91.1 --profile minimal --component rust-src --component rustfmt > /dev/null
+          rustup default 1.91.1
+          [ -x "$T/bin/bindgen" ] || cargo install -q bindgen-cli --version 0.72.1 --locked --root "$T"
+          echo "LIBCLANG_PATH=/usr/lib/llvm-22/lib" >> "$GITHUB_ENV"
+          rustc --version
+          bindgen --version
 
       - name: Fetch pinned sources
-        run: bash scripts/get_clang.sh && bash scripts/fetch.sh
+        run: bash scripts/fetch.sh
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
 
       - name: Build GKI 6.18
         run: bash scripts/build_gki.sh
@@ -72,6 +113,13 @@ jobs:
         if: ${{ (inputs.stage || 'gki') == 'vendor-all' }}
         run: bash scripts/build_vendor_kbuild.sh second
 
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.run_id }}
+
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -82,6 +130,7 @@ jobs:
             out/gki/arch/arm64/boot/Image
             out/gki/.config
             out/gki/Module.symvers
+            out/gki/include/config/kernel.release
             out/gki-build.log
             out/gki-config.log
             out/vendor-*/built.txt
