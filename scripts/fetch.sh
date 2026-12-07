@@ -79,9 +79,14 @@ fetch_ksu() {
 }
 
 # PJA110 5.15 tree: headers, board files and the few drivers the 6.18 SoC tree lacks.
-MSM8550_DIRS="/include /drivers/soc/qcom /drivers/clk/qcom /drivers/pinctrl/qcom
-	/drivers/interconnect/qcom /drivers/phy/qualcomm /drivers/ufs /drivers/usb/dwc3
-	/drivers/gpu/drm/msm /drivers/media/platform/qcom /kernel/sched /arch/arm64"
+MSM8550_DIRS="/include /drivers/soc /drivers/clk/qcom /drivers/pinctrl/qcom
+	/drivers/interconnect/qcom /drivers/phy/qualcomm /drivers/ufs /drivers/scsi/ufs
+	/drivers/usb/dwc3 /drivers/gpu/drm/msm /drivers/media/platform/qcom /kernel/sched
+	/arch/arm64 /drivers/iommu /drivers/mmc /drivers/nvme /drivers/nvmem
+	/drivers/regulator /drivers/spmi /drivers/thermal /drivers/hwspinlock
+	/drivers/firmware /drivers/mailbox /drivers/power /drivers/rtc /drivers/slimbus
+	/drivers/virt /drivers/dma-buf /drivers/irqchip /drivers/cpufreq /net/qrtr
+	/drivers/base /drivers/mfd /drivers/bus /drivers/extcon"
 # 6.6 fallback drivers
 MSM8750_DIRS="/vendor/oplus /include /drivers/soc/qcom/dcvs /drivers/leds/fan
 	/drivers/leds/aw210xx /drivers/regulator/camera_aw37004 /drivers/thermal/qcom
