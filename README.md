@@ -62,7 +62,7 @@ CI（GitHub Actions）：
 
 - 阶段 0 基线：已完成 90%（六分区备份、解包、530 清单、config/cmdline/DT）
 - GKI 6.18：已编译成功，`6.18.32-pja110.GKI618`，132 个模块，0 警告
-- 模块映射：`328/530`（first `97/145`，second `231/385`），多源树索引已接入
+- 模块映射：`411/530`（first `140/145`，second `271/385`），多源树索引已接入
 - 未完成：ramoops 实际地址、dtbo 解析、`msm`/`soc` 构建器、首轮 vendor 编译
 - 下一步：`stage=vendor-first` 编 first stage，再补 `build_bootimg` 与 `fastboot boot`
 
