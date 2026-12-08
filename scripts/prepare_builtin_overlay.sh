@@ -43,6 +43,11 @@ python3 "$MERGE" "$S/drivers/phy/qualcomm/Kconfig" "$C/drivers/phy/qualcomm/Kcon
 python3 "$(dirname "$0")/../tools/port_pinctrl_kalama.py" \
 	"$C/drivers/pinctrl/qcom/pinctrl-kalama.c"
 
+# Vendor clock sources carry clk_regmap.vdd_data and clk_rcg2.flags; ACK 6.18
+# uses the mainline structures.  Add the harmless vdd_data tail and translate
+# the RCG fields before the first compile.
+python3 "$(dirname "$0")/../tools/port_kalama_clocks.py" "$C/drivers/clk/qcom"
+
 # src/soc is a Kleaf tree: its driver dirs have modules.bzl, not Makefiles.  ACK's
 # Makefile survives the overlay, so append the kalama objects explicitly.
 append_makefile() {
