@@ -24,7 +24,7 @@ ALIASES: dict[str, list[tuple[str, str]]] = {
         ("qcom,sm8550-dispcc", "qcom,kalama-dispccsyscon"),
     ],
     "drivers/clk/qcom/tcsrcc-sm8550.c": [
-        ("qcom,sm8550-tcsrcc", "qcom,kalama-tcsrccsyscon"),
+        ("qcom,sm8550-tcsr", "qcom,kalama-tcsrccsyscon"),
     ],
     "drivers/pinctrl/qcom/pinctrl-sm8550.c": [
         ("qcom,sm8550-tlmm", "qcom,kalama-pinctrl-v2"),
