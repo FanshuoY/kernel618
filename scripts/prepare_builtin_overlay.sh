@@ -38,6 +38,11 @@ python3 "$MERGE" "$S/drivers/interconnect/qcom/Kconfig" "$C/drivers/interconnect
 python3 "$MERGE" "$S/drivers/phy/qualcomm/Kconfig" "$C/drivers/phy/qualcomm/Kconfig" \
 	PHY_QCOM_UFS_V4_KALAMA
 
+# pinctrl-kalama.c is a 5.15/6.11 file; ACK 6.18 changed msm_pingroup and
+# removed the QUP-I3C side table.  Port it once after the overlay.
+python3 "$(dirname "$0")/../tools/port_pinctrl_kalama.py" \
+	"$C/drivers/pinctrl/qcom/pinctrl-kalama.c"
+
 # src/soc is a Kleaf tree: its driver dirs have modules.bzl, not Makefiles.  ACK's
 # Makefile survives the overlay, so append the kalama objects explicitly.
 append_makefile() {
