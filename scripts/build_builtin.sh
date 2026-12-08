@@ -1,17 +1,16 @@
 #!/bin/bash
-# build_builtin.sh: ACK 6.18 + SM8850 6.18 SoC driver overlay (kalama patched) -> out/builtin/Image.
-# Stage A of v4: boot-critical drivers are =y; no PJA110 5.15 external modules are built.
+# build_builtin.sh: ACK 6.18 native SM8550 drivers + PJA110 compatible aliases -> out/builtin/Image.
+# Stage A of v5: boot-critical drivers are =y; no PJA110 5.15 external modules are built.
 set -e
 . "$(dirname "$0")/env.sh"
 C=$ROOT/src/common
-S=$ROOT/src/soc
 O=$ROOT/out/builtin
 mkdir -p "$ROOT/out" "$O"
 rm -f "$O/Image" "$O/.config" "$O/System.map" "$O/include/config/kernel.release"
 
-# src/soc is a vendor driver tree, not a kernel host; merge its kalama driver
-# subtrees into ACK, leaving ACK core untouched.
-bash "$ROOT/scripts/prepare_builtin_overlay.sh" "$S" "$C"
+# ACK already contains the SM8550 GCC/DISPCC/TCSRCC/TLMM/UFS/PHY/ICX drivers.
+# Only their of_match tables need the kalama compatible aliases.
+bash "$ROOT/scripts/prepare_builtin_overlay.sh" "$C"
 
 bash "$ROOT/tools/config_builtin.sh" "$C" "$O"
 
