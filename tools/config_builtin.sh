@@ -16,6 +16,21 @@ fi
 rm -f "$O/.config"
 $M "$DEFCONFIG" > "$O/../builtin-config.log" 2>&1
 
+# Parent selectors must be =y first.  A tristate child of a =m parent can only
+# become m, which is exactly why the first v4 config reported 18 missing symbols.
+PARENTS="COMMON_CLK COMMON_CLK_QCOM QCOM_CLK_RPMH \
+	PINCTRL PINCTRL_MSM \
+	INTERCONNECT INTERCONNECT_QCOM \
+	GENERIC_PHY PHY_QCOM_UFS \
+	SCSI SCSI_UFSHCD \
+	IOMMU_SUPPORT IOMMU_IO_PGTABLE_LPAE \
+	REGULATOR SPMI QCOM_SMD \
+	THERMAL THERMAL_OF QCOM_TZMEM \
+	MMC MMC_SDHCI MMC_SDHCI_PLTFM \
+	USB_SUPPORT USB USB_DWC3 EXTCON \
+	CPU_FREQ MAILBOX \
+	QCOM_RPMH QCOM_SCM QCOM_SMEM QCOM_SOCINFO"
+
 # boot-critical set: UFS, clocks, pinctrl, interconnect, SPMI/regulator, IOMMU,
 # plus the small Qualcomm firmware/shared-memory pieces they depend on.
 BUILTIN="ARCH_QCOM ARCH_KALAMA \
@@ -30,7 +45,7 @@ BUILTIN="ARCH_QCOM ARCH_KALAMA \
 	QCOM_TZMEM_MODE_SHMBRIDGE ARM_QCOM_CPUFREQ_HW \
 	MMC_SDHCI_MSM USB_DWC3 USB_DWC3_QCOM"
 
-for c in $BUILTIN; do
+for c in $PARENTS $BUILTIN; do
 	$C/scripts/config --file "$O/.config" -e "$c" || true
 done
 # UFS crypto/HPB are 5.15 code paths; they are not needed to mount /vendor and
@@ -43,14 +58,19 @@ $M olddefconfig >> "$O/../builtin-config.log" 2>&1
 ok=0; total=0; missing=""
 for c in $BUILTIN; do
 	total=$((total + 1))
-	if grep -q "^CONFIG_$c=y" "$O/.config"; then
+	v=$(sed -n "s/^CONFIG_$c=//p" "$O/.config" | head -1)
+	if [ "$v" = "y" ]; then
 		ok=$((ok + 1))
 	else
-		missing="$missing $c"
+		missing="$missing $c=${v:-n}"
 	fi
 done
 echo "config_builtin: $ok/$total built-in options set"
-[ -n "$missing" ] && echo "config_builtin: not set (dependency or symbol absent):$missing"
+[ -n "$missing" ] && echo "config_builtin: not y:$missing"
+for c in $PARENTS; do
+	v=$(sed -n "s/^CONFIG_$c=//p" "$O/.config" | head -1)
+	printf '  parent %-28s = %s\n' "$c" "${v:-n}"
+done
 grep -q '^CONFIG_MODULES=y' "$O/.config" || { echo "config_builtin: CONFIG_MODULES is not y"; exit 1; }
 grep -q '^CONFIG_ARCH_KALAMA=y' "$O/.config" || { echo "config_builtin: ARCH_KALAMA did not take"; exit 1; }
 grep -q '^CONFIG_SCSI_UFS_QCOM=y' "$O/.config" || { echo "config_builtin: SCSI_UFS_QCOM did not take"; exit 1; }

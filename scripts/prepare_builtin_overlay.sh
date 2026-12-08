@@ -8,35 +8,59 @@ C=$(cd "$2" && pwd)
 [ -d "$S/drivers" ] || { echo "prepare_builtin_overlay: $S/drivers missing"; exit 1; }
 [ -d "$C/drivers" ] || { echo "prepare_builtin_overlay: $C/drivers missing"; exit 1; }
 
-# SoC driver directories that carry the kalama code; ACK has older/generic versions.
+# Only the four trees that actually carry kalama code.  The rest of the boot
+# path (UFS host, IOMMU, RPMh regulator, SPMI, MMC, DWC3) stays ACK 6.18 so we
+# do not replace working 6.18 drivers with 6.11 vendor copies.
 DIRS="drivers/clk/qcom
 	drivers/pinctrl/qcom
 	drivers/interconnect/qcom
-	drivers/phy/qualcomm
-	drivers/ufs
-	drivers/iommu
-	drivers/regulator
-	drivers/spmi
-	drivers/soc/qcom
-	drivers/mailbox
-	drivers/firmware
-	drivers/thermal
-	drivers/nvmem
-	drivers/mmc/host
-	drivers/usb/dwc3
-	drivers/power/reset
-	drivers/rtc
-	drivers/hwspinlock
-	drivers/mfd
-	drivers/base/regmap
-	net/qrtr"
+	drivers/phy/qualcomm"
 
 for d in $DIRS; do
 	[ -d "$S/$d" ] || { echo "prepare_builtin_overlay: skip missing $d"; continue; }
 	mkdir -p "$C/$d"
-	cp -a "$S/$d/." "$C/$d/"
+	# Keep ACK 6.18's common clock/pinctrl/interconnect/PHY framework and only
+	# add the kalama files that ACK does not have.
+	cp -a -n "$S/$d/." "$C/$d/"
 	echo "overlay: $d"
 done
+
+# Kconfig/Makefile are never overwritten by the -n copy; merge only the kalama
+# entries.  This is the difference between "files landed" and "Kbuild sees them".
+MERGE=$(cd "$(dirname "$0")/.." && pwd)/tools/merge_soc_kconfig.py
+python3 "$MERGE" "$S/drivers/clk/qcom/Kconfig" "$C/drivers/clk/qcom/Kconfig" \
+	SM_GCC_KALAMA SM_CAMCC_KALAMA SM_DISPCC_KALAMA SM_GPUCC_KALAMA \
+	SM_TCSRCC_KALAMA SM_VIDEOCC_KALAMA SM_DEBUGCC_KALAMA
+python3 "$MERGE" "$S/drivers/pinctrl/qcom/Kconfig" "$C/drivers/pinctrl/qcom/Kconfig" \
+	PINCTRL_KALAMA
+python3 "$MERGE" "$S/drivers/interconnect/qcom/Kconfig" "$C/drivers/interconnect/qcom/Kconfig" \
+	INTERCONNECT_QCOM_KALAMA
+python3 "$MERGE" "$S/drivers/phy/qualcomm/Kconfig" "$C/drivers/phy/qualcomm/Kconfig" \
+	PHY_QCOM_UFS_V4_KALAMA
+
+# src/soc is a Kleaf tree: its driver dirs have modules.bzl, not Makefiles.  ACK's
+# Makefile survives the overlay, so append the kalama objects explicitly.
+append_makefile() {
+	f=$1; shift
+	[ -f "$f" ] || { echo "prepare_builtin_overlay: missing $f"; return; }
+	for line in "$@"; do
+		grep -qF "$line" "$f" || printf '%s\n' "$line" >> "$f"
+	done
+}
+append_makefile "$C/drivers/clk/qcom/Makefile" \
+	'obj-$(CONFIG_SM_GCC_KALAMA) += gcc-kalama.o' \
+	'obj-$(CONFIG_SM_CAMCC_KALAMA) += camcc-kalama.o' \
+	'obj-$(CONFIG_SM_DISPCC_KALAMA) += dispcc-kalama.o' \
+	'obj-$(CONFIG_SM_GPUCC_KALAMA) += gpucc-kalama.o' \
+	'obj-$(CONFIG_SM_TCSRCC_KALAMA) += tcsrcc-kalama.o' \
+	'obj-$(CONFIG_SM_VIDEOCC_KALAMA) += videocc-kalama.o' \
+	'obj-$(CONFIG_SM_DEBUGCC_KALAMA) += debugcc-kalama.o'
+append_makefile "$C/drivers/pinctrl/qcom/Makefile" \
+	'obj-$(CONFIG_PINCTRL_KALAMA) += pinctrl-kalama.o'
+append_makefile "$C/drivers/interconnect/qcom/Makefile" \
+	'obj-$(CONFIG_INTERCONNECT_QCOM_KALAMA) += kalama.o'
+append_makefile "$C/drivers/phy/qualcomm/Makefile" \
+	'obj-$(CONFIG_PHY_QCOM_UFS_V4_KALAMA) += phy-qcom-ufs-qmp-v4-kalama.o'
 
 # vendor headers are included as <soc/qcom/...>, <linux/...>; add only files ACK lacks.
 if [ -d "$S/include" ]; then
