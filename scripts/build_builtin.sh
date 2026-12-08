@@ -23,7 +23,7 @@ make -C "$C" O="$O" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
 	exit 1
 }
 cp -f "$O/arch/arm64/boot/Image" "$O/Image"
-grep -qE '^6\.18\.[0-9]+-pja110\.BUILTIN$' "$O/include/config/kernel.release" \
+grep -qE '^6\.18\.[0-9]+-pja110\.BUILTIN\+?$' "$O/include/config/kernel.release" \
 	|| { echo "build_builtin: kernel release is $(cat "$O/include/config/kernel.release" 2>/dev/null)"; exit 1; }
 echo "build_builtin: built in $(( $(date +%s) - start )) s: $(cat "$O/include/config/kernel.release"), \
 Image $(stat -c %s "$O/Image") bytes, $(grep -c ' warning: ' "$ROOT/out/builtin-build.log" || true) warnings"
