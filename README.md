@@ -59,6 +59,14 @@ CI（GitHub Actions）：
 
 本地不编译；产物只上传 artifact，由你手动下载。
 
+下载 `pja110-builtin-21` 后，把 `Image` 放到 `out/builtin/Image`，再打包可 `fastboot boot` 的 boot image：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/package_boot.ps1 -Image out/builtin/Image
+```
+
+原厂 `boot_a.img` 是 header v4、**无 ramdisk**、kernel 为 raw；脚本只替换 kernel，header/OS version 保持不变。
+
 ## 当前状态
 
 - 阶段 0 基线：已完成 90%（六分区备份、解包、530 清单、config/cmdline/DT）

@@ -15,3 +15,4 @@
 | 2026-12-08 | v5 builtin | 首次 `builtin` 在 `tcsrcc-sm8550.c` 找不到 `qcom,sm8550-tcsrcc` | native TCSR 的 compatible 是 `qcom,sm8550-tcsr`，不是 tcsrcc | 修正 `tools/port_kalama_compat.py` 映射 | run `48052121095` |
 | 2026-12-08 | v5 builtin | 配置通过、编译成功，但 release 检查失败 | 脏树 localversion 带 `+`，脚本只匹配无 `+` | 正则允许可选 `+` | run `48053522076`，release `6.18.32-pja110.BUILTIN+` |
 | 2026-12-08 | v5 builtin | `INTERCONNECT_QCOM_SM8550`/`REGULATOR_QCOM_RPMH`/`QCOM_TSENS` 未变 y | 缺 `QCOM_COMMAND_DB`、`RPMSG`/`RPMSG_QCOM_SMD`、`NVMEM_QCOM_QFPROM` 依赖 | 补齐父项后 23/23 | run `48055870200` |
+| 2026-12-08 | 阶段 A 打包 | 原厂 `boot_a.img` 解包：header v4、`RAMDISK_SZ=0`、kernel raw 54,123,008 字节 | 原厂 boot 不带 ramdisk，ramdisk 在 `vendor_boot` | boot image 只替换 kernel，不动 vendor_boot | `Wintools/magiskboot.exe unpack -h .../boot_a.img` |
