@@ -18,8 +18,8 @@ bash "$ROOT/tools/config_builtin.sh" "$C" "$O"
 start=$(date +%s)
 make -C "$C" O="$O" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
 	KCPPFLAGS=-D__ANDROID_COMMON_KERNEL__ \
-	-j"$J" Image > "$ROOT/out/builtin-build.log" 2>&1 || {
-	grep -E ': (fatal )?error: |\*\*\* ' "$ROOT/out/builtin-build.log" | head -40
+	-j"$J" -k Image > "$ROOT/out/builtin-build.log" 2>&1 || {
+	grep -E ': (fatal )?error: |\*\*\* ' "$ROOT/out/builtin-build.log" | head -80
 	echo "build_builtin: FAILED after $(( $(date +%s) - start )) s"
 	exit 1
 }
