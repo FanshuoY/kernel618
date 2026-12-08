@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "gki | map | vendor-first | vendor-all"
+        description: "gki | map | vendor-first | vendor-all | builtin"
         required: true
         default: gki
         type: choice
-        options: [gki, map, vendor-first, vendor-all]
+        options: [gki, map, vendor-first, vendor-all, builtin]
   push:
     branches: [main]
     paths-ignore:
@@ -96,16 +96,20 @@ jobs:
           restore-keys: ccache-
 
       - name: Build GKI 6.18
-        if: ${{ (inputs.stage || 'gki') != 'map' }}
+        if: ${{ (inputs.stage || 'gki') != 'map' && (inputs.stage || 'gki') != 'builtin' }}
         run: bash scripts/build_gki.sh
 
       - name: Map 530 modules to source dirs
-        if: ${{ (inputs.stage || 'gki') != 'gki' }}
+        if: ${{ (inputs.stage || 'gki') == 'vendor-first' || (inputs.stage || 'gki') == 'vendor-all' }}
         run: |
           python3 scripts/map_modules.py \
             analysis/pja110/modules_inventory.csv \
             analysis/pja110/module_source_map.csv \
             src/soc src/msm8550 src/mods8550
+
+      - name: Build built-in Image (stage A)
+        if: ${{ (inputs.stage || 'gki') == 'builtin' }}
+        run: bash scripts/build_builtin.sh
 
       - name: Build first-stage vendor modules (145)
         if: ${{ (inputs.stage || 'gki') == 'vendor-first' || (inputs.stage || 'gki') == 'vendor-all' }}
@@ -140,4 +144,9 @@ jobs:
             out/vendor-*/*.ko
             out/vendor-*/Module.symvers
             out/vendor-*/logs/**
+            out/builtin/Image
+            out/builtin/.config
+            out/builtin/System.map
+            out/builtin-build.log
+            out/builtin-config.log
             analysis/pja110/module_source_map.csv
